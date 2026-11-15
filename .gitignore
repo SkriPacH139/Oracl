@@ -1,0 +1,41 @@
+# Папки Unity (Никогда не коммитим!)
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+.utmp/
+.vsconfig
+
+# Файлы авто-генерации Visual Studio / Rider
+*.csproj
+*.unityproj
+*.sln
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+
+# Тяжелые файлы (Модели, архивы, билды)
+*.gguf
+*.ggml
+*.bin
+*.safetensors
+*.apk
+*.aab
+*.exe
+*.zip
+*.rar
+
+# Нативные библиотеки Llama
+Assets/StreamingAssets/LlamaLib-v2.0.5/
