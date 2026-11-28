@@ -4,7 +4,7 @@ using System;
 public class GameState
 {
     public int Reputation = 0;
-    public int Gold = 50; 
+    public int Gold = 50; // Стартовый капитал
     public int FailedQuests = 0;
 
     public int CurrentDay = 1;

@@ -11,5 +11,5 @@ public class GeneratedQuest
     public int Reward;
     public string Location;
     public List<string> Objectives = new List<string>();
-    public string TrapDescription; 
+    public string TrapDescription; // Описание ловушки в квесте
 }

@@ -1,0 +1,87 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="Desk.uss" />
+    <ui:VisualElement name="desk" class="desk">
+        <ui:VisualElement name="safe" class="safe">
+            <ui:VisualElement class="header">
+                <ui:VisualElement name="office-art" class="office-art" picking-mode="Ignore" />
+                <ui:VisualElement name="badge" class="badge" />
+                <ui:VisualElement class="heading">
+                    <ui:Label text="БЮРО ОРАКУЛА" class="game-title" />
+                    <ui:Label name="shift" class="muted" />
+                </ui:VisualElement>
+                <ui:Label name="stats" class="stats" />
+                <ui:Button name="menu-button" text="Режимы" class="button secondary" />
+            </ui:VisualElement>
+            <ui:ScrollView name="mode-menu" class="final mode-menu">
+                <ui:VisualElement class="final-card paper">
+                    <ui:Label text="Выбери смену" class="case-title final-title" />
+                    <ui:Button name="archive-mode" text="Архив Бюро" class="button primary mode-button" />
+                    <ui:Label text="8 авторских дел. Выбирай правки, проверка работает без модели." class="body-copy" />
+                    <ui:Button name="oracle-mode" text="Нейросмена" class="button primary mode-button" />
+                    <ui:Label text="Оракул придумывает дела и проверяет твои правки. Модель работает на устройстве." class="body-copy" />
+                </ui:VisualElement>
+            </ui:ScrollView>
+            <ui:ScrollView name="generation" class="final">
+                <ui:VisualElement class="final-card paper">
+                    <ui:Label name="generation-title" class="case-title final-title" />
+                    <ui:Label name="generation-copy" class="body-copy" />
+                    <ui:Button name="generate-retry" text="Повторить" class="button primary restart" />
+                </ui:VisualElement>
+            </ui:ScrollView>
+            <ui:VisualElement name="workspace" class="workspace">
+                <ui:VisualElement name="tabs" class="tabs">
+                    <ui:Button name="brief-tab" text="Поручение" class="tab" />
+                    <ui:Button name="draft-tab" text="Черновик" class="tab" />
+                    <ui:Button name="diff-tab" text="Правки" class="tab" />
+                </ui:VisualElement>
+                <ui:ScrollView name="board-scroll" class="board-scroll">
+                    <ui:VisualElement class="board">
+                        <ui:VisualElement name="brief-card" class="paper brief-card">
+                            <ui:Label text="ПОРУЧЕНИЕ" class="kicker" />
+                            <ui:Label name="case-title" class="case-title" />
+                            <ui:Label name="client" class="client" />
+                            <ui:Label name="brief" class="body-copy" />
+                            <ui:Label name="reward" class="reward" />
+                        </ui:VisualElement>
+                        <ui:VisualElement name="draft-card" class="paper draft-card">
+                            <ui:Label text="ЧЕРНОВИК ОРАКУЛА" class="kicker" />
+                            <ui:Label text="Исправь поручение" class="case-title" />
+                            <ui:TextField name="draft" multiline="true" class="draft-input" />
+                            <ui:Label name="counter" class="counter" />
+                            <ui:VisualElement name="archive-edits" class="archive-edits">
+                                <ui:Label text="Выбери правку" class="kicker" />
+                                <ui:Button name="edit-one" class="button choice" />
+                                <ui:Button name="edit-two" class="button choice" />
+                                <ui:Button name="edit-three" class="button choice" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                        <ui:VisualElement name="diff-card" class="paper diff-card">
+                            <ui:Label text="СРАВНЕНИЕ С ИСХОДНИКОМ" class="kicker" />
+                            <ui:Label text="Твои правки" class="case-title" />
+                            <ui:Label name="diff" class="body-copy diff" />
+                            <ui:Label name="diff-legend" class="client diff-legend" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:VisualElement name="note" class="note">
+                        <ui:Label name="note-title" class="note-title" />
+                        <ui:Label name="note-copy" class="note-copy" />
+                    </ui:VisualElement>
+                </ui:ScrollView>
+                <ui:VisualElement class="actions">
+                    <ui:Button name="aside" text="Отложить" class="button secondary" />
+                    <ui:VisualElement class="action-spacer" />
+                    <ui:Button name="review" text="Спросить Оракула" class="button primary" />
+                    <ui:Button name="seal" text="Поставить печать" class="button seal" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:ScrollView name="final" class="final">
+                <ui:VisualElement class="final-card paper">
+                    <ui:Label text="ИТОГ СМЕНЫ" class="kicker" />
+                    <ui:Label name="final-title" class="case-title final-title" />
+                    <ui:Label name="final-copy" class="body-copy" />
+                    <ui:Button name="restart" text="Новая смена" class="button primary restart" />
+                </ui:VisualElement>
+            </ui:ScrollView>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

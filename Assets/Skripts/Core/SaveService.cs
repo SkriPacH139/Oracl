@@ -10,7 +10,7 @@ public interface ISaveService
 }
 
 #if UNITY_WEBGL
-// Для WebGL PlayerPrefs (IndexedDB в браузере)
+// Для WebGL используем PlayerPrefs (IndexedDB в браузере)
 public class SaveService : ISaveService
 {
     private const string SaveKey = "QuestBureau_Save";
@@ -32,7 +32,7 @@ public class SaveService : ISaveService
     }
 }
 #else
-// Для PC и Android сохранение в JSON-файл на диске
+// Для PC и Android используем сохранение в JSON-файл на диске
 public class SaveService : ISaveService
 {
     private string SavePath => Path.Combine(Application.persistentDataPath, "savegame.json");

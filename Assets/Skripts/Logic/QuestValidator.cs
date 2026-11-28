@@ -74,7 +74,7 @@ public static class QuestValidator
         result.Score = Math.Max(0, result.Score);
 
         // Если есть критическая ошибка (Errors), квест не может быть принят,
-        // поэтому принудительно опускаем оценку ниже проходного балла (70)
+        // поэтому мы принудительно опускаем оценку ниже проходного балла (70)
         if (result.Errors.Count > 0 && result.Score >= 70)
         {
             result.Score = 69;

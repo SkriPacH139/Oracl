@@ -1,0 +1,6 @@
+{
+    "name": "OracleBureau.EditMode.Tests",
+    "references": ["OracleBureau.Runtime"],
+    "includePlatforms": ["Editor"],
+    "optionalUnityReferences": ["TestAssemblies"]
+}

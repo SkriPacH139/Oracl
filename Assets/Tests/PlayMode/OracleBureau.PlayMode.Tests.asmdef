@@ -1,0 +1,5 @@
+{
+    "name": "OracleBureau.PlayMode.Tests",
+    "references": ["OracleBureau.Runtime"],
+    "optionalUnityReferences": ["TestAssemblies"]
+}

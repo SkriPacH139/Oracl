@@ -1,171 +1,244 @@
-using UnityEngine;
+using System;
+using System.Threading.Tasks;
 using LLMUnity;
-using System.Collections.Generic;
+using OracleBureau;
+using UnityEngine;
 
-public class GameManager : MonoBehaviour
+public sealed class GameManager : MonoBehaviour
 {
-    public static GameManager Instance { get; private set; }
+    [SerializeField] private LLM localLLMServer;
+    [SerializeField] private LLMAgent localAgent;
 
-    [Header("LLM References")]
-    public LLM localLLMServer;
-    public LLMAgent localAgent;
-
-    [Header("Game Config")]
-    public int ReputationToWin = 10;
-    public int MaxFailedQuests = 3;
-
-    public GameState State { get; private set; }
-    public QuestGenerator Generator { get; private set; }
-
-    private ISaveService _saveService; // <-- Наш новый сервис сохранений
-
-    private readonly List<QuestTemplate> _templates = new List<QuestTemplate>();
-    private int _currentTemplateIndex = 0;
-
-    private readonly Dictionary<int, string> _dayStories = new Dictionary<int, string>
+    internal BureauMode Mode { get; private set; }
+    internal BureauProgress Progress { get; private set; }
+    internal bool Finished => Progress != null && Progress.Index >= BureauProgress.CasesPerShift;
+    internal BureauCase Current
     {
-        { 1, "Начальник: «Итак, стажёр. Вот твой стол и древний Оракул. Он часто врет. Твоя задача — исправлять его бред и сдавать нормальные ТЗ. У тебя 10 дней.»" },
-        { 2, "Коллега: «Слышал, вчера Оракул придумал квест на добычу единорога в выгребной яме. Будь внимателен с ним.»" },
-        { 3, "Клиент: «Мне нужен срочный квест! Иначе я пожалуюсь вашему начальству!» (Сегодня награды снижены на 10%)." },
-        { 4, "Начальник: «Половина срока прошла. Если не наберешь репутацию, выгоню. И не забудь про ловушки!»" },
-        { 5, "Оракул: «Я обновил свои нейронные связи! Теперь я буду галлюцинировать в два раза быстрее!» (Штрафы за провал увеличены)." },
-        { 6, "Инспектор: «Добрый день. Я провожу аудит. Покажите мне ваши успешные квесты.»" },
-        { 7, "Коллега: «Слышал, в магазине завезли Древний Словарь? Он помогает найти нужные слова в тексте. Рекомендую.»" },
-        { 8, "Клиент: «Ваш квест был просто ужасен! Но я готов дать второй шанс... за дополнительную плату.»" },
-        { 9, "Начальник: «Остался один день. Завтра я приму решение. Постарайся.»" },
-        { 10, "Начальник: «Итак, финальный отчёт. Давай посмотрим, чего ты добился...»" }
-    };
-
-    void Awake()
-    {
-        if (Instance != null && Instance != this) { Destroy(gameObject); return; }
-        Instance = this;
-
-        // Инициализируем сервис сохранений
-        _saveService = new SaveService();
-        State = _saveService.Load();
-
-        if (AudioManager.Instance == null)
+        get
         {
-            var audioObj = new GameObject("AudioManager");
-            audioObj.AddComponent<AudioManager>();
+            if (Progress == null || Finished) return null;
+            if (Mode == BureauMode.Archive)
+                return BureauCase.Archive[(Progress.ArchiveStart + Progress.Index) % BureauCase.Archive.Length];
+            BureauCase generated = Progress.Generated[Progress.Index];
+            return generated != null && generated.IsReady ? generated : null;
+        }
+    }
+    internal string Draft => Current == null ? string.Empty : DraftFor(Current, Progress);
+    internal bool Busy { get; private set; }
+    internal bool CanSeal => !Busy && Current != null && approvedDraft == Draft;
+    internal AuditVerdict Verdict { get; private set; }
+    internal string AuditMessage { get; private set; }
+    internal string GenerationError { get; private set; }
+    internal string ProgressKeyPrefix { get; set; } = string.Empty;
+    internal event Action Changed;
+
+    private BureauAudit audit;
+    private BureauGeneration generation;
+    private string approvedDraft;
+
+    internal static string DraftFor(BureauCase file, BureauProgress progress)
+    {
+        if (progress.HasEditedDraft || !string.IsNullOrEmpty(progress.Draft))
+            return progress.Draft ?? string.Empty;
+        return file.Draft;
+    }
+
+    private void Awake()
+    {
+        SetOracle(new LocalLLMProvider(localLLMServer, localAgent));
+        if (GetComponent<AudioManager>() == null) gameObject.AddComponent<AudioManager>();
+    }
+
+    internal void SetOracle(IBureauOracle provider)
+    {
+        audit = new BureauAudit(provider);
+        generation = new BureauGeneration(provider);
+    }
+
+    internal async Task PlayAsync(BureauMode mode)
+    {
+        if (Busy || Mode != BureauMode.None || mode == BureauMode.None) return;
+        Mode = mode;
+        Progress = BureauProgress.Load(mode, ProgressKeyPrefix);
+        ClearAudit();
+        try
+        {
+            if (Mode == BureauMode.Oracle && localLLMServer != null)
+                localLLMServer.gameObject.SetActive(true);
+            await PrepareCaseAsync();
+        }
+        catch (Exception error)
+        {
+            Debug.LogWarning($"Oracle start: {error.Message}");
+            GenerationError = "Не удалось запустить Оракула.";
+            Changed?.Invoke();
+        }
+    }
+
+    internal void Menu()
+    {
+        if (Busy || Progress == null) return;
+        Save();
+        Mode = BureauMode.None;
+        Progress = null;
+        GenerationError = null;
+        ClearAudit();
+        Changed?.Invoke();
+    }
+
+    internal async Task PrepareCaseAsync()
+    {
+        if (Busy) return;
+        GenerationError = null;
+        if (Mode != BureauMode.Oracle || Finished || Current != null)
+        {
+            Changed?.Invoke();
+            return;
         }
 
-        if (localLLMServer != null && string.IsNullOrEmpty(localLLMServer.model))
+        Busy = true;
+        Save();
+        Changed?.Invoke();
+        try
         {
-            // ВАЖНО: Замените имя файла на ТОЧНОЕ название вашей модели, если планируете менять её!
-            localLLMServer.model = "Qwen3.5-0.8B-Q4_K_M.gguf";
+            BureauCase file = await generation.CreateAsync(Progress.Seed, Progress.Index, Progress.Generated, UnityEngine.Random.Range(1, int.MaxValue));
+            if (file == null)
+            {
+                GenerationError = "Оракул не смог оформить поручение. Попробуй ещё раз.";
+                return;
+            }
+
+            Progress.Generated[Progress.Index] = file;
+            Save();
+        }
+        catch (TimeoutException error)
+        {
+            GenerationError = error.Message;
+        }
+        catch (Exception error)
+        {
+            Debug.LogWarning($"Oracle generation: {error.Message}");
+            GenerationError = "Оракул недоступен. Можно повторить или вернуться в архив.";
+        }
+        finally
+        {
+            Busy = false;
+            Changed?.Invoke();
+        }
+    }
+
+    internal void Edit(string draft)
+    {
+        if (Current == null || Busy || draft == Draft) return;
+        Progress.Draft = draft;
+        Progress.HasEditedDraft = true;
+        ClearAudit();
+        Changed?.Invoke();
+    }
+
+    internal async Task ReviewAsync()
+    {
+        BureauCase file = Current;
+        if (file == null || Busy) return;
+        ClearAudit();
+        string draft = Draft.Trim();
+        if (draft.Length == 0)
+        {
+            AuditMessage = "Сначала впиши действие в черновик.";
+            Changed?.Invoke();
+            return;
         }
 
-        IQuestLLMProvider provider;
-#if UNITY_WEBGL
-        provider = new CloudLLMProvider();
-#else
-        provider = new LocalLLMProvider(localLLMServer, localAgent);
-#endif
-
-        Generator = new QuestGenerator(provider);
-        InitializeTemplates();
-    }
-
-    private void InitializeTemplates()
-    {
-        _templates.Add(new QuestTemplate { QuestType = "Kill", Difficulty = "Easy", MinReward = 50, MaxReward = 150, RequiredKeywords = new List<string> { "волк", "лес" }, LocationTheme = "Forest", StoryHook = "Стая волков терроризирует деревню лесорубов." });
-        _templates.Add(new QuestTemplate { QuestType = "Fetch", Difficulty = "Medium", MinReward = 100, MaxReward = 250, RequiredKeywords = new List<string> { "амулет", "пещера" }, LocationTheme = "Cave", StoryHook = "Дворянин потерял семейный амулет в древних катакомбах." });
-        _templates.Add(new QuestTemplate { QuestType = "Escort", Difficulty = "Hard", MinReward = 200, MaxReward = 500, RequiredKeywords = new List<string> { "караван", "бандиты" }, LocationTheme = "Road", StoryHook = "Каравану с припасами нужно пробиться через опасный перевал." });
-        _templates.Add(new QuestTemplate { QuestType = "Puzzle", Difficulty = "Medium", MinReward = 150, MaxReward = 300, RequiredKeywords = new List<string> { "руны", "дверь" }, LocationTheme = "Castle", StoryHook = "Архимаг заперся в своей башне и оставил загадку на двери." });
-    }
-
-    public QuestTemplate GetCurrentTemplate()
-    {
-        if (_currentTemplateIndex >= _templates.Count) _currentTemplateIndex = 0;
-        return _templates[_currentTemplateIndex].Clone();
-    }
-
-    public string GetDayStory() => _dayStories.ContainsKey(State.CurrentDay) ? _dayStories[State.CurrentDay] : "Обычный рабочий день.";
-
-    public void AdvanceDay()
-    {
-        _currentTemplateIndex = (_currentTemplateIndex + 1) % _templates.Count;
-        State.CurrentDay++;
-        State.Energy = State.MaxEnergy;
-
-        if (State.CurrentDay > State.MaxDays)
+        Busy = true;
+        Save();
+        Changed?.Invoke();
+        try
         {
-            State.IsGameFinished = true;
+            Verdict = Mode == BureauMode.Archive
+                ? BureauAudit.ReviewArchive(file, draft)
+                : await audit.ReviewAsync(file, draft);
+            if (Verdict == AuditVerdict.Pass)
+            {
+                approvedDraft = Draft;
+                AuditMessage = "Подходит под поручение. Ставь печать!";
+            }
+            else if (Verdict == AuditVerdict.Revise)
+            {
+                AuditMessage = file.RevisionNote;
+            }
+            else
+            {
+                AuditMessage = "Оракул ответил непонятно. Черновик сохранён, можно повторить.";
+            }
         }
-        _saveService.Save(State);
-    }
-
-    public void UseEnergy(int amount = 1)
-    {
-        State.Energy = Mathf.Max(0, State.Energy - amount);
-        _saveService.Save(State);
-    }
-
-    public void ApplyValidationResult(bool isValid, int reward, int score)
-    {
-        if (isValid)
+        catch (TimeoutException error)
         {
-            State.Gold += reward;
-            if (score >= 90) State.Reputation++;
+            AuditMessage = error.Message + " Черновик сохранён, можно повторить.";
         }
-        else
+        catch (Exception error)
         {
-            State.FailedQuests++;
-            State.Gold = Mathf.Max(0, State.Gold - 20);
-            if (State.FailedQuests >= MaxFailedQuests) State.IsGameFinished = true;
+            Debug.LogWarning($"Oracle review: {error.Message}");
+            AuditMessage = "Оракул недоступен. Черновик сохранён, можно повторить.";
         }
-
-        if (State.Reputation >= ReputationToWin) State.IsGameFinished = true;
-        _saveService.Save(State);
-    }
-
-    // Магазин
-    public bool BuyCoffee()
-    {
-        if (State.Gold >= 30 && State.Energy < State.MaxEnergy)
+        finally
         {
-            State.Gold -= 30;
-            State.Energy++;
-            _saveService.Save(State);
-            return true;
+            Busy = false;
+            Changed?.Invoke();
         }
-        return false;
     }
 
-    public bool BuyThermos()
+    internal async Task SealAsync()
     {
-        if (State.Gold >= 100 && !State.HasThermos)
-        {
-            State.Gold -= 100;
-            State.HasThermos = true;
-            State.MaxEnergy = 4;
-            State.Energy = 4;
-            _saveService.Save(State);
-            return true;
-        }
-        return false;
+        if (!CanSeal) return;
+        BureauCase file = Current;
+        Progress.Cleared++;
+        Progress.Gold += file.Reward;
+        await NextAsync(file.Delivery);
     }
 
-    public bool BuyDictionary()
+    internal Task SetAsideAsync() => Current != null && !Busy
+        ? NextAsync($"«{Current.Title}» вернётся в следующую смену.")
+        : Task.CompletedTask;
+
+    internal async Task RestartAsync()
     {
-        if (State.Gold >= 150 && !State.HasDictionary)
-        {
-            State.Gold -= 150;
-            State.HasDictionary = true;
-            _saveService.Save(State);
-            return true;
-        }
-        return false;
+        if (!Finished || Busy) return;
+        int start = Mode == BureauMode.Archive
+            ? (Progress.ArchiveStart + BureauProgress.CasesPerShift) % BureauCase.Archive.Length
+            : 0;
+        Progress = BureauProgress.New(Mode, start);
+        ClearAudit();
+        Save();
+        await PrepareCaseAsync();
     }
 
-    // Добавляем метод для удаления сохранения (нужен для кнопки "Начать заново")
-    public void DeleteSave()
+    private async Task NextAsync(string outcome)
     {
-        _saveService.DeleteSave();
+        Progress.Index++;
+        Progress.Draft = null;
+        Progress.HasEditedDraft = false;
+        Progress.LastOutcome = outcome;
+        ClearAudit();
+        Save();
+        await PrepareCaseAsync();
     }
 
-    public bool IsGameOver() => State.IsGameFinished;
-    public bool IsVictory() => State.Reputation >= ReputationToWin;
+    private void ClearAudit()
+    {
+        approvedDraft = null;
+        Verdict = AuditVerdict.Invalid;
+        AuditMessage = null;
+    }
+
+    private void Save()
+    {
+        if (Progress != null && Mode != BureauMode.None) Progress.Save(Mode, ProgressKeyPrefix);
+    }
+
+    private void OnApplicationPause(bool paused)
+    {
+        if (paused) Save();
+    }
+
+    private void OnApplicationQuit() => Save();
 }

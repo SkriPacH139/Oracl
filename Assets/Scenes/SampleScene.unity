@@ -512,7 +512,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!114 &787694826
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -534,9 +534,9 @@ MonoBehaviour:
   _numThreads: -1
   _numGPULayers: 0
   _parallelPrompts: 1
-  _contextSize: 8192
-  _batchSize: 512
-  _model: Qwen3.5-0.8B-Q4_K_M.gguf
+  _contextSize: 2048
+  _batchSize: 256
+  _model: qwen2.5-1.5b-instruct-q4_k_m.gguf
   _flashAttention: 0
   _reasoning: 0
   _lora: 
@@ -591,7 +591,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: c8a06799e8f1d364cab39889e97829b6, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::QuestBureauUI
+  m_EditorClassIdentifier: OracleBureau.Runtime::QuestBureauUI
   uiDocument: {fileID: 764265587}
 --- !u!114 &1219562972
 MonoBehaviour:
@@ -604,10 +604,9 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 273c9e89548e8554c8af3e28ddf04081, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::GameManager
+  m_EditorClassIdentifier: OracleBureau.Runtime::GameManager
+  localLLMServer: {fileID: 787694826}
   localAgent: {fileID: 415114560}
-  ReputationToWin: 10
-  MaxFailedQuests: 3
 --- !u!4 &1219562973
 Transform:
   m_ObjectHideFlags: 0

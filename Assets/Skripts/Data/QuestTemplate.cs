@@ -10,7 +10,7 @@ public class QuestTemplate
     public int MaxReward;
     public List<string> RequiredKeywords = new List<string>();
     public string LocationTheme;      // "Forest", "Cave", "Castle"
-    public string StoryHook;          // Сюжетная завязка)
+    public string StoryHook;          // Сюжетная завязка (например, "Пропал торговец")
 
     public QuestTemplate Clone()
     {

@@ -39,3 +39,8 @@
 
 # Нативные библиотеки Llama
 Assets/StreamingAssets/LlamaLib-v2.0.5/
+*.slnx
+/LLMUnityBuild/
+/Assets/StreamingAssets/LlamaLib-v*/
+/Assets/StreamingAssets/LlamaLib-v*.meta
+/Assets/StreamingAssets/*.gguf.meta
